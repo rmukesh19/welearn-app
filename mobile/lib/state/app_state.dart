@@ -1,0 +1,252 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import '../models/welearn_models.dart';
+import '../services/api_service.dart';
+
+class AppState extends ChangeNotifier {
+  final ApiService api = ApiService();
+
+  bool _darkMode = false;
+  bool get darkMode => _darkMode;
+  ThemeMode get themeMode => _darkMode ? ThemeMode.dark : ThemeMode.light;
+
+  bool _authenticated = false;
+  bool get authenticated => _authenticated;
+
+  bool _backendConnected = false;
+  bool get backendConnected => _backendConnected;
+
+  int _selectedTab = 0;
+  int get selectedTab => _selectedTab;
+
+  UserProfile user = ApiService.initialUser();
+  List<ActiveSession> sessions = ApiService.initialSessions();
+  List<Course> courses = ApiService.initialCourses();
+  List<QuizQuestion> quiz = ApiService.initialQuiz();
+  List<BadgeItem> badges = ApiService.initialBadges();
+  CertificateData certificate = ApiService.initialCertificate();
+  List<CommunityQuestion> questions = ApiService.initialQuestions();
+
+  AppState() {
+    _checkBackend();
+  }
+
+  Future<void> _checkBackend() async {
+    _backendConnected = await api.checkHealth();
+    notifyListeners();
+  }
+
+  void setTab(int index) {
+    _selectedTab = index;
+    notifyListeners();
+  }
+
+  void toggleDarkMode(bool value) {
+    _darkMode = value;
+    api.syncProfilePatch({'darkMode': value});
+    notifyListeners();
+  }
+
+  void signIn({String? email, String? name}) {
+    if ((email != null && email.isNotEmpty) || (name != null && name.isNotEmpty)) {
+      final resolvedName = (name != null && name.trim().isNotEmpty)
+          ? name.trim()
+          : user.name;
+      final parts = resolvedName.split(RegExp(r'\s+'));
+      final first = parts.first;
+      final initials = parts.length >= 2
+          ? '${parts[0][0]}${parts[1][0]}'.toUpperCase()
+          : first.substring(0, first.length >= 2 ? 2 : 1).toUpperCase();
+      user = user.copyWith(
+        email: (email != null && email.isNotEmpty) ? email : user.email,
+        name: resolvedName,
+        firstName: first,
+        initials: initials,
+      );
+    }
+    _authenticated = true;
+    _selectedTab = 0;
+    notifyListeners();
+  }
+
+  /// Signs in with Google via Firebase Auth and forwards the ID token to Node.js.
+  Future<String?> signInWithGoogle() async {
+    try {
+      final googleSignIn = GoogleSignIn(scopes: ['email', 'profile']);
+      final googleUser = await googleSignIn.signIn();
+      if (googleUser == null) {
+        return 'cancelled';
+      }
+
+      final googleAuth = await googleUser.authentication;
+      final credential = GoogleAuthProvider.credential(
+        accessToken: googleAuth.accessToken,
+        idToken: googleAuth.idToken,
+      );
+
+      final userCred = await FirebaseAuth.instance.signInWithCredential(credential);
+      final fbUser = userCred.user;
+      final idToken = await fbUser?.getIdToken();
+
+      await api.postJson('/auth/google', {
+        'idToken': idToken,
+        'email': fbUser?.email ?? googleUser.email,
+        'name': fbUser?.displayName ?? googleUser.displayName,
+      });
+
+      signIn(
+        email: fbUser?.email ?? googleUser.email,
+        name: fbUser?.displayName ?? googleUser.displayName,
+      );
+      return null;
+    } catch (e) {
+      debugPrint('Google Sign-In error: $e');
+      return e.toString();
+    }
+  }
+
+  Future<void> signOut() async {
+    try {
+      await GoogleSignIn().signOut();
+      await FirebaseAuth.instance.signOut();
+    } catch (_) {}
+    _authenticated = false;
+    notifyListeners();
+  }
+
+  void toggleTwoStep(bool value) {
+    user = user.copyWith(twoStepEnabled: value);
+    api.syncProfilePatch({'twoStepEnabled': value});
+    notifyListeners();
+  }
+
+  void toggleBiometric(bool value) {
+    user = user.copyWith(biometricEnabled: value);
+    api.syncProfilePatch({'biometricEnabled': value});
+    notifyListeners();
+  }
+
+  void toggleWifiOnly(bool value) {
+    user = user.copyWith(wifiOnlyDownloads: value);
+    api.syncProfilePatch({'wifiOnlyDownloads': value});
+    notifyListeners();
+  }
+
+  void toggleNotification({
+    bool? dailyReminder,
+    bool? liveClasses,
+    bool? questionReplies,
+  }) {
+    user = user.copyWith(
+      dailyReminder: dailyReminder,
+      liveClasses: liveClasses,
+      questionReplies: questionReplies,
+    );
+    api.syncProfilePatch({
+      'notifications': {
+        'dailyReminder': user.dailyReminder,
+        'liveClasses': user.liveClasses,
+        'questionReplies': user.questionReplies,
+      },
+    });
+    notifyListeners();
+  }
+
+  void revokeSession(String id) {
+    sessions = sessions.where((s) => s.id != id || s.isCurrent).toList();
+    api.revokeSession(id);
+    notifyListeners();
+  }
+
+  void signOutOtherSessions() {
+    sessions = sessions.where((s) => s.isCurrent).toList();
+    api.signOutOtherSessions();
+    notifyListeners();
+  }
+
+  void toggleCourseSaved(String courseId) {
+    final idx = courses.indexWhere((c) => c.id == courseId);
+    if (idx != -1) {
+      courses[idx].saved = !courses[idx].saved;
+      api.postJson('/courses/$courseId/save', {});
+      notifyListeners();
+    }
+  }
+
+  void enrollCourse(String courseId) {
+    final idx = courses.indexWhere((c) => c.id == courseId);
+    if (idx != -1) {
+      courses[idx].enrolled = true;
+      api.postJson('/courses/$courseId/enroll', {});
+      notifyListeners();
+    }
+  }
+
+  void removeOfflineDownload(String courseId) {
+    final idx = courses.indexWhere((c) => c.id == courseId);
+    if (idx != -1) {
+      courses[idx].offline = false;
+      api.removeDownload(courseId);
+      notifyListeners();
+    }
+  }
+
+  int get totalOfflineMb => courses
+      .where((c) => c.offline)
+      .fold(0, (sum, c) => sum + c.offlineSizeMb);
+
+  Course get continueLearningCourse =>
+      courses.firstWhere((c) => c.enrolled && !c.completed, orElse: () => courses.first);
+
+  void toggleQuestionUpvote(String id) {
+    final q = questions.firstWhere((item) => item.id == id);
+    q.upvoted = !q.upvoted;
+    q.upvotes += q.upvoted ? 1 : -1;
+    api.upvoteQuestion(id);
+    notifyListeners();
+  }
+
+  void addCommunityQuestion({required String title, required String body}) {
+    final q = CommunityQuestion(
+      id: 'comm-${DateTime.now().millisecondsSinceEpoch}',
+      authorName: user.name,
+      authorInitials: user.initials,
+      authorColor: 'coral',
+      timeAgo: 'Just now',
+      title: title,
+      body: body,
+      context: 'User Research That Ships · Group notes into themes',
+      upvotes: 1,
+      upvoted: true,
+      solved: false,
+      courseId: 'user-research-that-ships',
+      replies: [],
+    );
+    questions.insert(0, q);
+    api.createQuestion(
+      title: title,
+      body: body,
+      courseId: 'user-research-that-ships',
+    );
+    notifyListeners();
+  }
+
+  void addCommunityReply(String questionId, String body) {
+    final q = questions.firstWhere((item) => item.id == questionId);
+    q.replies.add(
+      CommunityReply(
+        id: 'rep-${DateTime.now().millisecondsSinceEpoch}',
+        authorName: user.name,
+        authorInitials: user.initials,
+        authorColor: 'cobalt',
+        isMentor: false,
+        timeAgo: 'Just now',
+        body: body,
+        upvotes: 0,
+      ),
+    );
+    api.addReply(questionId, body);
+    notifyListeners();
+  }
+}

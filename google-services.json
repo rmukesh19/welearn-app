@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "663460411182",
+    "project_id": "welearn-app-9f3de",
+    "storage_bucket": "welearn-app-9f3de.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:663460411182:android:a2c707178d5566509cecbf",
+        "android_client_info": {
+          "package_name": "com.welearn.welearn_app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "663460411182-ua6n90lltquf71vkd5o5urs88gd8e9qo.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAJIl9rvBqLiKSBEdziciLlSskzP_4nNec"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "663460411182-ua6n90lltquf71vkd5o5urs88gd8e9qo.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
