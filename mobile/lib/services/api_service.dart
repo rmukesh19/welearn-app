@@ -9,11 +9,11 @@ class ApiService {
   final String baseUrl;
   ApiService({String? baseUrl})
       : baseUrl = baseUrl ??
-            const String.fromEnvironment('API_URL').isNotEmpty
-            ? const String.fromEnvironment('API_URL')
-            : (!kIsWeb && defaultTargetPlatform == TargetPlatform.android
-                ? 'http://10.0.2.2:4000/api/v1'
-                : 'http://localhost:4000/api/v1');
+            (const String.fromEnvironment('API_URL').isNotEmpty
+                ? const String.fromEnvironment('API_URL')
+                : (!kIsWeb && defaultTargetPlatform == TargetPlatform.android
+                    ? 'http://10.0.2.2:4000/api/v1'
+                    : 'http://localhost:4000/api/v1'));
 
   Future<Map<String, dynamic>?> getJson(String path) async {
     try {
@@ -169,7 +169,7 @@ class ApiService {
 
   Future<void> completeLesson(String courseId, {String? lessonId}) async {
     await postJson('/courses/$courseId/complete-lesson', {
-      if (lessonId != null) 'lessonId': lessonId,
+      'lessonId': ?lessonId,
     });
   }
 
