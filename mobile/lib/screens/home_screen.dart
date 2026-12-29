@@ -20,9 +20,11 @@ class HomeScreen extends StatelessWidget {
     const days = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
     return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
+      child: RefreshIndicator(
+        onRefresh: app.refreshAll,
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
           Row(
             children: [
               Expanded(
@@ -276,6 +278,7 @@ class HomeScreen extends StatelessWidget {
             ),
           ),
         ],
+      ),
       ),
     );
   }

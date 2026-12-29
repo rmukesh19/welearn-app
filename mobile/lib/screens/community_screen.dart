@@ -113,9 +113,11 @@ class _CommunityScreenState extends State<CommunityScreen> {
     }).toList();
 
     return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
+      child: RefreshIndicator(
+        onRefresh: app.refreshAll,
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -222,6 +224,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
             const SizedBox(height: 14),
           ],
         ],
+      ),
       ),
     );
   }

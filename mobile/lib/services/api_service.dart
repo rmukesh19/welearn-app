@@ -188,6 +188,32 @@ class ApiService {
     await postJson('/quiz/submit', {'score': score, 'total': total});
   }
 
+  Future<List<QuizQuestion>?> fetchQuiz() async {
+    final list = await getList('/quiz');
+    if (list == null) return null;
+    return list.map((raw) {
+      final q = raw as Map<String, dynamic>;
+      final opts = ((q['options'] as List?) ?? const []).map((or) {
+        final o = or as Map<String, dynamic>;
+        return QuizOption(
+          id: (o['id'] ?? '').toString(),
+          text: (o['text'] ?? '').toString(),
+        );
+      }).toList();
+      return QuizQuestion(
+        id: (q['id'] ?? '').toString(),
+        prompt: (q['prompt'] ?? '').toString(),
+        options: opts,
+        correctId: (q['correctId'] ?? 'A').toString(),
+        explanation: (q['explanation'] ?? '').toString(),
+      );
+    }).toList();
+  }
+
+  Future<Map<String, dynamic>?> fetchProgress() async {
+    return getJson('/progress');
+  }
+
   /// Authenticates a student account created in the WeLearn Web CRM.
   /// Returns `{user, error}`.
   Future<Map<String, dynamic>> loginStudent(String email, String password) async {

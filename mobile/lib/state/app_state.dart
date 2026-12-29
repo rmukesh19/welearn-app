@@ -48,15 +48,48 @@ class AppState extends ChangeNotifier {
           api.fetchCourses(),
           api.fetchQuestions(),
           api.fetchSessions(),
+          api.fetchQuiz(),
+          api.fetchProgress(),
         ]);
         final p = results[0] as UserProfile?;
         final c = results[1] as List<Course>?;
         final q = results[2] as List<CommunityQuestion>?;
         final s = results[3] as List<ActiveSession>?;
+        final qz = results[4] as List<QuizQuestion>?;
+        final prog = results[5] as Map<String, dynamic>?;
         if (p != null) user = p;
         if (c != null && c.isNotEmpty) courses = c;
         if (q != null) questions = q;
         if (s != null) sessions = s;
+        if (qz != null && qz.isNotEmpty) quiz = qz;
+        if (prog != null) {
+          final rawBadges = prog['badges'] as List?;
+          if (rawBadges != null && rawBadges.isNotEmpty) {
+            badges = rawBadges.map((br) {
+              final b = br as Map<String, dynamic>;
+              return BadgeItem(
+                id: (b['id'] ?? '').toString(),
+                title: (b['title'] ?? '').toString(),
+                subtitle: b['subtitle']?.toString(),
+                color: (b['color'] ?? 'neutral').toString(),
+                unlocked: b['unlocked'] == true,
+                icon: (b['icon'] ?? 'flame').toString(),
+              );
+            }).toList();
+          }
+          final rawCert = prog['certificate'] as Map<String, dynamic>?;
+          if (rawCert != null) {
+            certificate = CertificateData(
+              id: (rawCert['id'] ?? '').toString(),
+              recipientName: (rawCert['recipientName'] ?? user.name).toString(),
+              courseTitle: (rawCert['courseTitle'] ?? '').toString(),
+              instructorName: (rawCert['instructorName'] ?? '').toString(),
+              instructorRole: (rawCert['instructorRole'] ?? 'Instructor').toString(),
+              issuedDate: (rawCert['issuedDate'] ?? '').toString(),
+              publicUrl: (rawCert['publicUrl'] ?? '').toString(),
+            );
+          }
+        }
       }
     } catch (_) {
       _backendConnected = false;
@@ -113,6 +146,7 @@ class AppState extends ChangeNotifier {
     _authenticated = true;
     _selectedTab = 0;
     notifyListeners();
+    refreshAll();
   }
 
   /// Signs in with Google via Firebase Auth and forwards the ID token to Node.js.

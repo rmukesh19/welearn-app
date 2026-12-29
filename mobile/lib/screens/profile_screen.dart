@@ -123,6 +123,42 @@ class ProfileScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
+          WeLearnCard(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              leading: Icon(
+                app.backendConnected
+                    ? Icons.cloud_done_rounded
+                    : Icons.cloud_off_rounded,
+                color: app.backendConnected
+                    ? context.wlSuccess
+                    : context.wlSecondary,
+              ),
+              title: Text(
+                app.backendConnected
+                    ? 'Connected · Live API'
+                    : 'Offline demo mode',
+              ),
+              subtitle: Text(app.api.baseUrl, maxLines: 1, overflow: TextOverflow.ellipsis),
+              trailing: TextButton(
+                onPressed: () async {
+                  await app.refreshAll();
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        app.backendConnected
+                            ? 'Synced live data from server'
+                            : 'Could not reach server',
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('Sync'),
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
           WeLearnButton(
             label: 'Sign out',
             variant: WeLearnButtonVariant.dangerOutline,

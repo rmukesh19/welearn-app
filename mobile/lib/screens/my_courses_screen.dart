@@ -29,9 +29,11 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
     }).toList();
 
     return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
+      child: RefreshIndicator(
+        onRefresh: app.refreshAll,
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -147,6 +149,7 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
               const SizedBox(height: 14),
             ],
         ],
+      ),
       ),
     );
   }

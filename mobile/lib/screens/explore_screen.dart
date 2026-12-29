@@ -45,9 +45,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final featured = app.courses.where((c) => c.featured).toList();
 
     return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
+      child: RefreshIndicator(
+        onRefresh: app.refreshAll,
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
           Text('Explore', style: Theme.of(context).textTheme.displaySmall),
           const SizedBox(height: 16),
           Row(
@@ -200,6 +202,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             ],
           ],
         ],
+      ),
       ),
     );
   }

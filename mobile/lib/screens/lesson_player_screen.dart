@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../models/welearn_models.dart';
 import '../../state/app_state.dart';
 import '../../theme/welearn_theme.dart';
@@ -257,14 +258,29 @@ class _LessonPlayerScreenState extends State<LessonPlayerScreen> {
                               style: Theme.of(context).textTheme.labelSmall,
                             ),
                             trailing: const Icon(Icons.open_in_new_rounded, size: 18),
-                            onTap: () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    'Opening ${widget.course.materials[i].title}',
+                            onTap: () async {
+                              final mat = widget.course.materials[i];
+                              final uri = Uri.tryParse(mat.url);
+                              if (uri != null &&
+                                  (uri.scheme == 'http' || uri.scheme == 'https')) {
+                                final ok = await launchUrl(
+                                  uri,
+                                  mode: LaunchMode.externalApplication,
+                                );
+                                if (!ok && context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Could not open ${mat.url}'),
+                                    ),
+                                  );
+                                }
+                              } else if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('Opening ${mat.title}'),
                                   ),
-                                ),
-                              );
+                                );
+                              }
                             },
                           ),
                         ],
