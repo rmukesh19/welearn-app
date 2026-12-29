@@ -30,6 +30,26 @@ const PORT = process.env.PORT || 4000;
 app.use(cors());
 app.use(express.json());
 
+// Friendly API index for browser visits to / and /api/v1
+const apiIndex = (req, res) => {
+  res.json({
+    service: 'welearn-backend',
+    status: 'ok',
+    databaseMode: getMode(),
+    endpoints: [
+      '/api/v1/health',
+      '/api/v1/courses',
+      '/api/v1/profile',
+      '/api/v1/questions',
+      '/api/v1/progress',
+      '/api/v1/quiz',
+      '/api/v1/sessions',
+    ],
+  });
+};
+app.get('/', apiIndex);
+app.get('/api/v1', apiIndex);
+
 // Health & backend mode
 app.get('/api/v1/health', (req, res) => {
   res.json({
