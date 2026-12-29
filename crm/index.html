@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <script>
+    try {
+      const saved = localStorage.getItem('welearn-crm-scheme');
+      if (saved === 'light' || saved === 'dark') {
+        document.querySelector('meta[name="color-scheme"]').content = saved;
+      }
+    } catch (_) {}
+  </script>
+  <title>WeLearn CRM — Admin Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Primary navigation">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 44 44" aria-hidden="true">
+          <circle cx="22" cy="11" r="7" fill="#FFC93C" />
+          <path d="M5 21 A17 17 0 0 0 22 38 L22 21 Z" fill="#FF8064" />
+          <path d="M22 21 L22 38 A17 17 0 0 0 39 21 Z" fill="#C9C0FF" />
+        </svg>
+        <div>
+          <span class="brand-name">WeLearn</span>
+          <span class="brand-sub">Web CRM</span>
+        </div>
+      </div>
+
+      <nav class="nav-list">
+        <button type="button" class="nav-item active" data-view="overview">
+          <span class="nav-dot"></span>Overview
+        </button>
+        <button type="button" class="nav-item" data-view="courses">
+          <span class="nav-dot"></span>Courses
+        </button>
+        <button type="button" class="nav-item" data-view="learners">
+          <span class="nav-dot"></span>Learners &amp; Sessions
+        </button>
+        <button type="button" class="nav-item" data-view="community">
+          <span class="nav-dot"></span>Community Q&amp;A
+        </button>
+        <button type="button" class="nav-item" data-view="certificates">
+          <span class="nav-dot"></span>Certificates
+        </button>
+        <button type="button" class="nav-item" data-view="settings">
+          <span class="nav-dot"></span>Settings
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="status-card" id="server-status-card">
+          <span class="status-dot" id="status-dot"></span>
+          <div>
+            <strong id="status-label">Connecting…</strong>
+            <small id="status-mode">Checking API</small>
+          </div>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" id="btn-refresh">
+          Refresh Data
+        </button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div>
+          <h1 id="page-title">Overview</h1>
+          <p class="subtitle" id="page-subtitle">Live metrics and management for WeLearn.</p>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" class="btn btn-primary" id="btn-open-new-course">
+            + New Course
+          </button>
+        </div>
+      </header>
+
+      <!-- Overview View -->
+      <section class="view active" id="view-overview" aria-label="Overview dashboard">
+        <div class="kpi-grid">
+          <article class="kpi-card">
+            <span class="kpi-label">Total Courses</span>
+            <strong class="kpi-value" id="kpi-courses">0</strong>
+            <span class="kpi-meta" id="kpi-featured">0 featured</span>
+          </article>
+          <article class="kpi-card accent-sun">
+            <span class="kpi-label">Current Streak</span>
+            <strong class="kpi-value" id="kpi-streak">0 days</strong>
+            <span class="kpi-meta">Daily learning momentum</span>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">Weekly Learning</span>
+            <strong class="kpi-value" id="kpi-minutes">0 min</strong>
+            <span class="kpi-meta">Active this week</span>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">Community Q&amp;A</span>
+            <strong class="kpi-value" id="kpi-questions">0</strong>
+            <span class="kpi-meta" id="kpi-solved">0 solved</span>
+          </article>
+        </div>
+
+        <div class="split-grid">
+          <article class="card">
+            <div class="card-head">
+              <h2>Weekly Activity</h2>
+              <span class="pill pill-soft" id="chart-total-label">1 h 46 min</span>
+            </div>
+            <div class="bar-chart" id="weekly-chart" role="img" aria-label="Weekly learning minutes bar chart"></div>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <h2>Course Milestones</h2>
+              <span class="pill pill-soft">Enrolled</span>
+            </div>
+            <div class="milestone-list" id="milestone-list"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Courses View -->
+      <section class="view" id="view-courses" aria-label="Courses management">
+        <div class="toolbar">
+          <input type="search" id="course-search" class="input" placeholder="Search courses, categories or instructors…" aria-label="Search courses" />
+          <div class="chip-row" id="course-filter-chips">
+            <button type="button" class="chip active" data-cat="All">All</button>
+            <button type="button" class="chip" data-cat="Design">Design</button>
+            <button type="button" class="chip" data-cat="Data">Data</button>
+            <button type="button" class="chip" data-cat="Code">Code</button>
+            <button type="button" class="chip" data-cat="Business">Business</button>
+          </div>
+        </div>
+
+        <div tabindex="0" role="region" aria-labelledby="courses-table-caption" class="table-wrapper card">
+          <table class="data-table" id="courses-table">
+            <caption id="courses-table-caption" class="sr-only">WeLearn course catalog</caption>
+            <thead>
+              <tr>
+                <th>Course</th>
+                <th>Category</th>
+                <th>Instructor</th>
+                <th>Level</th>
+                <th>Progress</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="courses-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Learners & Sessions View -->
+      <section class="view" id="view-learners" aria-label="Learners and active sessions">
+        <div class="split-grid">
+          <article class="card">
+            <div class="card-head">
+              <h2>Active Learner Profile</h2>
+              <span class="pill pill-mint" id="learner-initials">ML</span>
+            </div>
+            <form id="profile-form" class="form-stack">
+              <label class="field">
+                <span>Full name</span>
+                <input type="text" id="prof-name" class="input" required />
+              </label>
+              <label class="field">
+                <span>Email address</span>
+                <input type="email" id="prof-email" class="input" required />
+              </label>
+              <div class="toggle-list">
+                <label class="toggle-row">
+                  <span>Two-step verification</span>
+                  <input type="checkbox" id="prof-2fa" />
+                </label>
+                <label class="toggle-row">
+                  <span>Biometric unlock</span>
+                  <input type="checkbox" id="prof-bio" />
+                </label>
+                <label class="toggle-row">
+                  <span>Download on Wi-Fi only</span>
+                  <input type="checkbox" id="prof-wifi" />
+                </label>
+              </div>
+              <button type="submit" class="btn btn-primary">Save Profile Changes</button>
+            </form>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <h2>Active Sessions</h2>
+              <button type="button" class="btn btn-danger-outline btn-sm" id="btn-signout-others">
+                Sign out others
+              </button>
+            </div>
+            <div tabindex="0" role="region" aria-labelledby="sessions-caption" class="table-wrapper">
+              <table class="data-table" id="sessions-table">
+                <caption id="sessions-caption" class="sr-only">Active learner device sessions</caption>
+                <thead>
+                  <tr>
+                    <th>Device</th>
+                    <th>Location</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="sessions-tbody"></tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Community Q&A View -->
+      <section class="view" id="view-community" aria-label="Community Q&A moderation">
+        <div class="toolbar">
+          <div class="chip-row" id="qa-filter-chips">
+            <button type="button" class="chip active" data-filter="all">All</button>
+            <button type="button" class="chip" data-filter="solved">Solved</button>
+            <button type="button" class="chip" data-filter="unanswered">Unanswered</button>
+          </div>
+        </div>
+        <div tabindex="0" role="region" aria-labelledby="qa-caption" class="table-wrapper card">
+          <table class="data-table" id="qa-table">
+            <caption id="qa-caption" class="sr-only">Community Q&amp;A moderation table</caption>
+            <thead>
+              <tr>
+                <th>Question</th>
+                <th>Author</th>
+                <th>Upvotes</th>
+                <th>Replies</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="qa-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Certificates View -->
+      <section class="view" id="view-certificates" aria-label="Certificates and badges">
+        <div class="split-grid">
+          <article class="card cert-preview">
+            <div class="cert-banner" aria-hidden="true"></div>
+            <div class="cert-body">
+              <div class="brand-inline">
+                <svg class="brand-mark-sm" viewBox="0 0 44 44" aria-hidden="true">
+                  <circle cx="22" cy="11" r="7" fill="#FFC93C" />
+                  <path d="M5 21 A17 17 0 0 0 22 38 L22 21 Z" fill="#FF8064" />
+                  <path d="M22 21 L22 38 A17 17 0 0 0 39 21 Z" fill="#C9C0FF" />
+                </svg>
+                <strong>WeLearn</strong>
+              </div>
+              <h2 id="cert-name">Maya Lindqvist</h2>
+              <p class="muted">completed</p>
+              <h3 id="cert-course">Speak So People Listen</h3>
+              <div class="cert-meta">
+                <div>
+                  <strong id="cert-instructor">Leila Haddad</strong>
+                  <small>Instructor</small>
+                </div>
+                <div class="align-end">
+                  <strong id="cert-date">12 Dec 2026</strong>
+                  <small>Issued</small>
+                </div>
+              </div>
+              <div class="cert-link-row">
+                <code id="cert-url">welearn.example/c/speak-7k2m</code>
+                <button type="button" class="btn btn-outline btn-sm" id="btn-copy-cert">Copy link</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <h2>Earned Badges</h2>
+            </div>
+            <div class="badges-grid" id="badges-grid"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Settings View -->
+      <section class="view" id="view-settings" aria-label="CRM settings">
+        <div class="split-grid">
+          <article class="card">
+            <h2>Appearance</h2>
+            <p class="muted">Override your system light or dark theme preference.</p>
+            <fieldset class="scheme-group" aria-label="Color theme">
+              <legend class="sr-only">Color theme</legend>
+              <label class="scheme-option">
+                <input type="radio" name="scheme" value="light dark" />
+                <span>System</span>
+              </label>
+              <label class="scheme-option">
+                <input type="radio" name="scheme" value="light" />
+                <span>Light</span>
+              </label>
+              <label class="scheme-option">
+                <input type="radio" name="scheme" value="dark" />
+                <span>Dark</span>
+              </label>
+            </fieldset>
+          </article>
+
+          <article class="card">
+            <h2>Backend API Endpoint</h2>
+            <p class="muted">Point this CRM to Render, your custom domain, or localhost.</p>
+            <form id="api-form" class="form-stack">
+              <label class="field">
+                <span>API Base URL</span>
+                <input type="url" id="api-url-input" class="input" required />
+              </label>
+              <button type="submit" class="btn btn-primary">Save &amp; Reconnect</button>
+            </form>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- New Course Modal -->
+  <dialog id="course-dialog" closedby="any" aria-labelledby="course-dialog-title">
+    <div class="dialog-inner">
+      <div class="card-head">
+        <h1 id="course-dialog-title">Add New Course</h1>
+        <form method="dialog">
+          <button type="submit" class="btn-icon" aria-label="Close modal">✕</button>
+        </form>
+      </div>
+      <form id="new-course-form" class="form-stack">
+        <label class="field">
+          <span>Course title</span>
+          <input type="text" name="title" class="input" placeholder="e.g. Product Design Systems" required autofocus />
+        </label>
+        <label class="field">
+          <span>Short description</span>
+          <textarea name="subtitle" class="input" rows="2" placeholder="Practical lessons designed for daily momentum."></textarea>
+        </label>
+        <div class="form-row">
+          <label class="field">
+            <span>Category</span>
+            <select name="category" class="input">
+              <option>Design</option>
+              <option>Data</option>
+              <option>Code</option>
+              <option>Business</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Level</span>
+            <select name="level" class="input">
+              <option>Beginner</option>
+              <option>Intermediate</option>
+              <option>Advanced</option>
+            </select>
+          </label>
+        </div>
+        <div class="form-row">
+          <label class="field">
+            <span>Instructor</span>
+            <input type="text" name="instructorName" class="input" placeholder="Kenji Mori" />
+          </label>
+          <label class="field">
+            <span>Lessons</span>
+            <input type="number" name="totalLessons" class="input" value="8" min="1" max="100" />
+          </label>
+        </div>
+        <div class="form-row">
+          <label class="field">
+            <span>Duration</span>
+            <input type="text" name="durationLabel" class="input" placeholder="4 h 20 min" />
+          </label>
+          <label class="field">
+            <span>Artwork style</span>
+            <select name="artStyle" class="input">
+              <option value="research">Research (Lilac/Sun)</option>
+              <option value="python">Python (Cobalt/Sun)</option>
+              <option value="ml">ML (Mint/Lilac)</option>
+              <option value="sql">SQL (Cobalt/Night)</option>
+              <option value="speak">Speak (Coral/Sun)</option>
+            </select>
+          </label>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-outline" id="btn-cancel-course">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create Course</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Reply Modal -->
+  <dialog id="reply-dialog" closedby="any" aria-labelledby="reply-dialog-title">
+    <div class="dialog-inner">
+      <div class="card-head">
+        <h1 id="reply-dialog-title">Reply to Question</h1>
+        <form method="dialog">
+          <button type="submit" class="btn-icon" aria-label="Close modal">✕</button>
+        </form>
+      </div>
+      <p id="reply-question-preview" class="muted"></p>
+      <div id="reply-existing-list" class="reply-thread"></div>
+      <form id="reply-form" class="form-stack">
+        <label class="field">
+          <span>Your reply</span>
+          <textarea name="body" class="input" rows="3" placeholder="Write a helpful mentor reply…" required autofocus></textarea>
+        </label>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-outline" id="btn-cancel-reply">Cancel</button>
+          <button type="submit" class="btn btn-primary">Send Reply</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

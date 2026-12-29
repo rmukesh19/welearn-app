@@ -121,6 +121,81 @@ export async function toggleCourseSave(id) {
   return course;
 }
 
+export async function createCourse(payload) {
+  const id = (payload.title || 'course')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') + '-' + Date.now().toString(36).slice(-4);
+  const instructorName = payload.instructorName || 'WeLearn Mentor';
+  const parts = instructorName.trim().split(/\s+/);
+  const initials = parts.length >= 2
+    ? (parts[0][0] + parts[1][0]).toUpperCase()
+    : instructorName.slice(0, 2).toUpperCase();
+  const course = {
+    id,
+    title: payload.title,
+    subtitle: payload.subtitle || 'Practical lessons designed for daily momentum.',
+    category: payload.category || 'Design',
+    level: payload.level || 'Beginner',
+    durationLabel: payload.durationLabel || '3 h',
+    rating: Number(payload.rating) || 4.8,
+    ratingCount: 1,
+    instructor: {
+      name: instructorName,
+      initials,
+      role: payload.instructorRole || 'Instructor',
+      bio: 'WeLearn educator focused on clear, hands-on lessons.',
+    },
+    artStyle: payload.artStyle || 'research',
+    featured: Boolean(payload.featured),
+    enrolled: false,
+    completed: false,
+    saved: false,
+    offline: false,
+    offlineSizeMb: 120,
+    totalLessons: Number(payload.totalLessons) || 6,
+    completedLessons: 0,
+    nextLessonTitle: 'Get started',
+    nextLessonDuration: '5 min',
+    lessons: [
+      { id: `${id}-l1`, title: 'Get started', duration: '5 min', completed: false, current: true },
+    ],
+  };
+  mem.courses.unshift(course);
+  if (isFirebaseConnected && db) {
+    await db.collection('courses').doc(id).set(course);
+  }
+  return course;
+}
+
+export async function deleteCourse(id) {
+  const before = mem.courses.length;
+  mem.courses = mem.courses.filter((c) => c.id !== id);
+  if (isFirebaseConnected && db) {
+    await db.collection('courses').doc(id).delete();
+  }
+  return mem.courses.length < before;
+}
+
+export async function toggleQuestionSolved(id) {
+  const q = mem.questions.find((item) => item.id === id);
+  if (!q) return null;
+  q.solved = !q.solved;
+  if (isFirebaseConnected && db) {
+    await db.collection('questions').doc(id).set({ solved: q.solved }, { merge: true });
+  }
+  return q;
+}
+
+export async function deleteQuestion(id) {
+  const before = mem.questions.length;
+  mem.questions = mem.questions.filter((item) => item.id !== id);
+  if (isFirebaseConnected && db) {
+    await db.collection('questions').doc(id).delete();
+  }
+  return mem.questions.length < before;
+}
+
 export async function enrollCourse(id) {
   const course = mem.courses.find((c) => c.id === id);
   if (!course) return null;

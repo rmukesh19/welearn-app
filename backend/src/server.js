@@ -1,5 +1,7 @@
 import express from 'express';
 import cors from 'cors';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { auth as firebaseAuth, isFirebaseConnected } from './firebase.js';
 import {
@@ -12,6 +14,8 @@ import {
   getCourses,
   getCourseById,
   toggleCourseSave,
+  createCourse,
+  deleteCourse,
   enrollCourse,
   completeLesson,
   submitQuizResult,
@@ -21,8 +25,13 @@ import {
   getQuestions,
   createQuestion,
   toggleQuestionUpvote,
+  toggleQuestionSolved,
+  deleteQuestion,
   addReply,
 } from './store.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -30,12 +39,16 @@ const PORT = process.env.PORT || 4000;
 app.use(cors());
 app.use(express.json());
 
+// Serve the WeLearn Web CRM at /crm
+app.use('/crm', express.static(path.resolve(__dirname, '../../crm')));
+
 // Friendly API index for browser visits to / and /api/v1
 const apiIndex = (req, res) => {
   res.json({
     service: 'welearn-backend',
     status: 'ok',
     databaseMode: getMode(),
+    crmUrl: '/crm',
     endpoints: [
       '/api/v1/health',
       '/api/v1/courses',
@@ -169,6 +182,32 @@ app.get('/api/v1/courses/:id', async (req, res) => {
   res.json(course);
 });
 
+app.post('/api/v1/courses', async (req, res) => {
+  const schema = z.object({
+    title: z.string().min(2),
+    subtitle: z.string().optional(),
+    category: z.string().optional(),
+    level: z.string().optional(),
+    durationLabel: z.string().optional(),
+    instructorName: z.string().optional(),
+    totalLessons: z.number().optional(),
+    artStyle: z.string().optional(),
+    featured: z.boolean().optional(),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: 'Course title is required.' });
+  }
+  const created = await createCourse(parsed.data);
+  res.status(201).json(created);
+});
+
+app.delete('/api/v1/courses/:id', async (req, res) => {
+  const removed = await deleteCourse(req.params.id);
+  if (!removed) return res.status(404).json({ error: 'Course not found' });
+  res.json({ deleted: true, id: req.params.id });
+});
+
 app.post('/api/v1/courses/:id/save', async (req, res) => {
   const course = await toggleCourseSave(req.params.id);
   if (!course) return res.status(404).json({ error: 'Course not found' });
@@ -232,6 +271,18 @@ app.post('/api/v1/questions/:id/upvote', async (req, res) => {
   const updated = await toggleQuestionUpvote(req.params.id);
   if (!updated) return res.status(404).json({ error: 'Question not found' });
   res.json(updated);
+});
+
+app.patch('/api/v1/questions/:id/solve', async (req, res) => {
+  const updated = await toggleQuestionSolved(req.params.id);
+  if (!updated) return res.status(404).json({ error: 'Question not found' });
+  res.json(updated);
+});
+
+app.delete('/api/v1/questions/:id', async (req, res) => {
+  const removed = await deleteQuestion(req.params.id);
+  if (!removed) return res.status(404).json({ error: 'Question not found' });
+  res.json({ deleted: true, id: req.params.id });
 });
 
 app.post('/api/v1/questions/:id/replies', async (req, res) => {
