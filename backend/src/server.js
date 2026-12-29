@@ -13,6 +13,8 @@ import {
   getCourseById,
   toggleCourseSave,
   enrollCourse,
+  completeLesson,
+  submitQuizResult,
   removeOfflineDownload,
   getQuiz,
   getProgressSummary,
@@ -159,6 +161,12 @@ app.post('/api/v1/courses/:id/enroll', async (req, res) => {
   res.json(course);
 });
 
+app.post('/api/v1/courses/:id/complete-lesson', async (req, res) => {
+  const result = await completeLesson(req.params.id, req.body?.lessonId);
+  if (!result) return res.status(404).json({ error: 'Course not found' });
+  res.json(result);
+});
+
 app.delete('/api/v1/downloads/:courseId', async (req, res) => {
   const course = await removeOfflineDownload(req.params.courseId);
   if (!course) return res.status(404).json({ error: 'Download not found' });
@@ -168,6 +176,11 @@ app.delete('/api/v1/downloads/:courseId', async (req, res) => {
 // Quiz
 app.get('/api/v1/quiz', async (req, res) => {
   res.json(await getQuiz());
+});
+
+app.post('/api/v1/quiz/submit', async (req, res) => {
+  const { score = 0, total = 0 } = req.body || {};
+  res.json(await submitQuizResult({ score: Number(score), total: Number(total) }));
 });
 
 // Progress & certificates

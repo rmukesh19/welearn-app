@@ -235,6 +235,9 @@ class _QuizScreenState extends State<QuizScreen> {
                             _selectedId = null;
                           });
                         } else {
+                          context
+                              .read<AppState>()
+                              .submitQuizScore(_score, questions.length);
                           setState(() => _finished = true);
                         }
                       },

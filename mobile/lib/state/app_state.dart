@@ -28,13 +28,58 @@ class AppState extends ChangeNotifier {
   CertificateData certificate = ApiService.initialCertificate();
   List<CommunityQuestion> questions = ApiService.initialQuestions();
 
+  bool _loading = false;
+  bool get loading => _loading;
+
   AppState() {
-    _checkBackend();
+    refreshAll();
   }
 
-  Future<void> _checkBackend() async {
-    _backendConnected = await api.checkHealth();
+  /// Fetches live data from the Node.js + Firebase backend (with offline fallback).
+  Future<void> refreshAll() async {
+    _loading = true;
     notifyListeners();
+    try {
+      final healthy = await api.checkHealth();
+      _backendConnected = healthy;
+      if (healthy) {
+        final results = await Future.wait([
+          api.fetchProfile(),
+          api.fetchCourses(),
+          api.fetchQuestions(),
+          api.fetchSessions(),
+        ]);
+        final p = results[0] as UserProfile?;
+        final c = results[1] as List<Course>?;
+        final q = results[2] as List<CommunityQuestion>?;
+        final s = results[3] as List<ActiveSession>?;
+        if (p != null) user = p;
+        if (c != null && c.isNotEmpty) courses = c;
+        if (q != null) questions = q;
+        if (s != null) sessions = s;
+      }
+    } catch (_) {
+      _backendConnected = false;
+    } finally {
+      _loading = false;
+      notifyListeners();
+    }
+  }
+
+  void completeLesson(String courseId, {String? lessonId}) {
+    final idx = courses.indexWhere((c) => c.id == courseId);
+    if (idx != -1 && courses[idx].completedLessons < courses[idx].totalLessons) {
+      courses[idx].completedLessons += 1;
+      if (courses[idx].completedLessons >= courses[idx].totalLessons) {
+        courses[idx].completed = true;
+      }
+      api.completeLesson(courseId, lessonId: lessonId);
+      notifyListeners();
+    }
+  }
+
+  void submitQuizScore(int score, int total) {
+    api.submitQuiz(score, total);
   }
 
   void setTab(int index) {

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../models/welearn_models.dart';
+import '../../state/app_state.dart';
 import '../../theme/welearn_theme.dart';
 import '../../widgets/welearn_components.dart';
 import 'quiz_screen.dart';
@@ -42,7 +44,10 @@ class _LessonPlayerScreenState extends State<LessonPlayerScreen> {
             const SizedBox(height: 20),
             WeLearnButton(
               label: 'Play next lesson',
-              onPressed: () => Navigator.of(ctx).pop(),
+              onPressed: () {
+                context.read<AppState>().completeLesson(widget.course.id);
+                Navigator.of(ctx).pop();
+              },
             ),
             const SizedBox(height: 8),
             Center(

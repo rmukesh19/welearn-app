@@ -4,14 +4,178 @@ import 'package:http/http.dart' as http;
 import '../models/welearn_models.dart';
 
 /// Connects to the Node.js + Express + Firebase backend API.
-/// Uses 10.0.2.2 on Android emulators and localhost elsewhere.
+/// Override at build time with: --dart-define=API_URL=https://welearn.mizira.in/api/v1
 class ApiService {
   final String baseUrl;
   ApiService({String? baseUrl})
       : baseUrl = baseUrl ??
-            (!kIsWeb && defaultTargetPlatform == TargetPlatform.android
+            const String.fromEnvironment('API_URL').isNotEmpty
+            ? const String.fromEnvironment('API_URL')
+            : (!kIsWeb && defaultTargetPlatform == TargetPlatform.android
                 ? 'http://10.0.2.2:4000/api/v1'
                 : 'http://localhost:4000/api/v1');
+
+  Future<Map<String, dynamic>?> getJson(String path) async {
+    try {
+      final res = await http
+          .get(Uri.parse('$baseUrl$path'))
+          .timeout(const Duration(seconds: 4));
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        final decoded = jsonDecode(res.body);
+        if (decoded is Map<String, dynamic>) return decoded;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  Future<List<dynamic>?> getList(String path) async {
+    try {
+      final res = await http
+          .get(Uri.parse('$baseUrl$path'))
+          .timeout(const Duration(seconds: 4));
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        final decoded = jsonDecode(res.body);
+        if (decoded is List<dynamic>) return decoded;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  Future<UserProfile?> fetchProfile() async {
+    final j = await getJson('/profile');
+    if (j == null) return null;
+    final notif = (j['notifications'] as Map<String, dynamic>?) ?? const {};
+    return UserProfile(
+      id: (j['id'] ?? 'user').toString(),
+      name: (j['name'] ?? 'Maya Lindqvist').toString(),
+      firstName: (j['firstName'] ?? 'Maya').toString(),
+      initials: (j['initials'] ?? 'ML').toString(),
+      email: (j['email'] ?? '').toString(),
+      streakDays: (j['streakDays'] as num?)?.toInt() ?? 0,
+      streakWeek: ((j['streakWeek'] as List?) ?? const [])
+          .map((e) => e == true)
+          .toList(),
+      weeklyMinutes: ((j['weeklyMinutes'] as List?) ?? const [])
+          .map((e) => (e as num).toInt())
+          .toList(),
+      totalWeeklyMinutes: (j['totalWeeklyMinutes'] as num?)?.toInt() ?? 0,
+      twoStepEnabled: j['twoStepEnabled'] == true,
+      biometricEnabled: j['biometricEnabled'] == true,
+      wifiOnlyDownloads: j['wifiOnlyDownloads'] != false,
+      dailyReminder: notif['dailyReminder'] != false,
+      liveClasses: notif['liveClasses'] != false,
+      questionReplies: notif['questionReplies'] != false,
+    );
+  }
+
+  Future<List<Course>?> fetchCourses() async {
+    final list = await getList('/courses');
+    if (list == null) return null;
+    return list.map((raw) {
+      final j = raw as Map<String, dynamic>;
+      final inst = (j['instructor'] as Map<String, dynamic>?) ?? const {};
+      final lessons = ((j['lessons'] as List?) ?? const []).map((lr) {
+        final l = lr as Map<String, dynamic>;
+        return CourseLesson(
+          id: (l['id'] ?? '').toString(),
+          title: (l['title'] ?? '').toString(),
+          duration: (l['duration'] ?? '').toString(),
+          completed: l['completed'] == true,
+          current: l['current'] == true,
+        );
+      }).toList();
+      return Course(
+        id: (j['id'] ?? '').toString(),
+        title: (j['title'] ?? '').toString(),
+        subtitle: (j['subtitle'] ?? '').toString(),
+        category: (j['category'] ?? 'General').toString(),
+        level: (j['level'] ?? 'Beginner').toString(),
+        durationLabel: (j['durationLabel'] ?? '').toString(),
+        rating: (j['rating'] as num?)?.toDouble() ?? 4.8,
+        ratingCount: (j['ratingCount'] as num?)?.toInt() ?? 0,
+        instructor: Instructor(
+          name: (inst['name'] ?? '').toString(),
+          initials: (inst['initials'] ?? '').toString(),
+          role: (inst['role'] ?? '').toString(),
+          bio: (inst['bio'] ?? '').toString(),
+        ),
+        artStyle: (j['artStyle'] ?? 'research').toString(),
+        featured: j['featured'] == true,
+        enrolled: j['enrolled'] == true,
+        completed: j['completed'] == true,
+        saved: j['saved'] == true,
+        offline: j['offline'] == true,
+        offlineSizeMb: (j['offlineSizeMb'] as num?)?.toInt() ?? 120,
+        totalLessons: (j['totalLessons'] as num?)?.toInt() ?? lessons.length,
+        completedLessons: (j['completedLessons'] as num?)?.toInt() ?? 0,
+        nextLessonTitle: (j['nextLessonTitle'] ?? '').toString(),
+        nextLessonDuration: (j['nextLessonDuration'] ?? '').toString(),
+        lessons: lessons,
+      );
+    }).toList();
+  }
+
+  Future<List<CommunityQuestion>?> fetchQuestions() async {
+    final list = await getList('/questions');
+    if (list == null) return null;
+    return list.map((raw) {
+      final j = raw as Map<String, dynamic>;
+      final replies = ((j['replies'] as List?) ?? const []).map((rr) {
+        final r = rr as Map<String, dynamic>;
+        return CommunityReply(
+          id: (r['id'] ?? '').toString(),
+          authorName: (r['authorName'] ?? '').toString(),
+          authorInitials: (r['authorInitials'] ?? '').toString(),
+          authorColor: (r['authorColor'] ?? 'lilac').toString(),
+          isMentor: r['isMentor'] == true,
+          timeAgo: (r['timeAgo'] ?? '').toString(),
+          body: (r['body'] ?? '').toString(),
+          upvotes: (r['upvotes'] as num?)?.toInt() ?? 0,
+          upvoted: r['upvoted'] == true,
+        );
+      }).toList();
+      return CommunityQuestion(
+        id: (j['id'] ?? '').toString(),
+        authorName: (j['authorName'] ?? '').toString(),
+        authorInitials: (j['authorInitials'] ?? '').toString(),
+        authorColor: (j['authorColor'] ?? 'lilac').toString(),
+        timeAgo: (j['timeAgo'] ?? '').toString(),
+        title: (j['title'] ?? '').toString(),
+        body: (j['body'] ?? '').toString(),
+        context: (j['context'] ?? '').toString(),
+        upvotes: (j['upvotes'] as num?)?.toInt() ?? 0,
+        upvoted: j['upvoted'] == true,
+        solved: j['solved'] == true,
+        courseId: (j['courseId'] ?? '').toString(),
+        replies: replies,
+      );
+    }).toList();
+  }
+
+  Future<List<ActiveSession>?> fetchSessions() async {
+    final list = await getList('/sessions');
+    if (list == null) return null;
+    return list.map((raw) {
+      final s = raw as Map<String, dynamic>;
+      return ActiveSession(
+        id: (s['id'] ?? '').toString(),
+        device: (s['device'] ?? '').toString(),
+        location: (s['location'] ?? '').toString(),
+        icon: (s['icon'] ?? 'phone').toString(),
+        isCurrent: s['isCurrent'] == true,
+      );
+    }).toList();
+  }
+
+  Future<void> completeLesson(String courseId, {String? lessonId}) async {
+    await postJson('/courses/$courseId/complete-lesson', {
+      if (lessonId != null) 'lessonId': lessonId,
+    });
+  }
+
+  Future<void> submitQuiz(int score, int total) async {
+    await postJson('/quiz/submit', {'score': score, 'total': total});
+  }
 
   Future<bool> checkHealth() async {
     try {

@@ -131,6 +131,42 @@ export async function enrollCourse(id) {
   return course;
 }
 
+export async function completeLesson(courseId, lessonId) {
+  const course = mem.courses.find((c) => c.id === courseId);
+  if (!course) return null;
+  if (lessonId) {
+    const lesson = course.lessons?.find((l) => l.id === lessonId);
+    if (lesson && !lesson.completed) {
+      lesson.completed = true;
+      lesson.current = false;
+    }
+  }
+  if (course.completedLessons < course.totalLessons) {
+    course.completedLessons += 1;
+    mem.user.totalWeeklyMinutes += 5;
+    mem.user.weeklyMinutes[5] = (mem.user.weeklyMinutes[5] || 0) + 5;
+  }
+  if (course.completedLessons >= course.totalLessons) {
+    course.completed = true;
+    course.nextLessonTitle = 'Completed';
+  }
+  if (isFirebaseConnected && db) {
+    await db.collection('courses').doc(courseId).set(course, { merge: true });
+    await db.collection('users').doc(seedUser.id).set(mem.user, { merge: true });
+  }
+  return { course, user: mem.user };
+}
+
+export async function submitQuizResult({ score, total }) {
+  mem.user.lastQuizScore = score;
+  mem.user.lastQuizTotal = total;
+  mem.user.totalWeeklyMinutes += 4;
+  if (isFirebaseConnected && db) {
+    await db.collection('users').doc(seedUser.id).set(mem.user, { merge: true });
+  }
+  return { score, total, saved: true };
+}
+
 export async function removeOfflineDownload(id) {
   const course = mem.courses.find((c) => c.id === id);
   if (!course) return null;
