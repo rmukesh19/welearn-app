@@ -84,6 +84,16 @@ class ApiService {
           current: l['current'] == true,
         );
       }).toList();
+      final materials = ((j['materials'] as List?) ?? const []).map((mr) {
+        final m = mr as Map<String, dynamic>;
+        return CourseMaterial(
+          id: (m['id'] ?? '').toString(),
+          title: (m['title'] ?? '').toString(),
+          type: (m['type'] ?? 'pdf').toString(),
+          url: (m['url'] ?? '').toString(),
+          duration: (m['duration'] ?? '').toString(),
+        );
+      }).toList();
       return Course(
         id: (j['id'] ?? '').toString(),
         title: (j['title'] ?? '').toString(),
@@ -111,6 +121,7 @@ class ApiService {
         nextLessonTitle: (j['nextLessonTitle'] ?? '').toString(),
         nextLessonDuration: (j['nextLessonDuration'] ?? '').toString(),
         lessons: lessons,
+        materials: materials,
       );
     }).toList();
   }
@@ -175,6 +186,31 @@ class ApiService {
 
   Future<void> submitQuiz(int score, int total) async {
     await postJson('/quiz/submit', {'score': score, 'total': total});
+  }
+
+  /// Authenticates a student account created in the WeLearn Web CRM.
+  /// Returns `{user, error}`.
+  Future<Map<String, dynamic>> loginStudent(String email, String password) async {
+    try {
+      final res = await http
+          .post(
+            Uri.parse('$baseUrl/auth/login'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({'email': email, 'password': password}),
+          )
+          .timeout(const Duration(seconds: 6));
+      final body = jsonDecode(res.body) as Map<String, dynamic>;
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        return {'ok': true, 'user': body['user']};
+      }
+      return {
+        'ok': false,
+        'error': (body['error'] ?? 'Invalid email or password').toString(),
+      };
+    } catch (_) {
+      // Allow demo fallback when offline
+      return {'ok': true, 'offline': true};
+    }
   }
 
   Future<bool> checkHealth() async {

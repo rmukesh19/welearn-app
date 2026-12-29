@@ -13,7 +13,32 @@ import {
 const mem = {
   user: structuredClone(seedUser),
   sessions: structuredClone(seedSessions),
-  courses: structuredClone(seedCourses),
+  courses: structuredClone(seedCourses).map((c) => ({
+    ...c,
+    materials: c.materials || [
+      {
+        id: `${c.id}-mat-1`,
+        title: `${c.title} — Lesson Notes`,
+        type: 'pdf',
+        url: 'https://welearn-app-ehjs.onrender.com/api/v1/health',
+        duration: 'PDF · 2.4 MB',
+        createdAt: new Date().toISOString(),
+      },
+    ],
+  })),
+  students: [
+    {
+      id: 'stu-maya',
+      name: 'Maya Lindqvist',
+      firstName: 'Maya',
+      initials: 'ML',
+      email: 'maya@welearn.example',
+      password: 'WeLearn@2026',
+      batch: 'Cohort 2026',
+      active: true,
+      createdAt: new Date().toISOString(),
+    },
+  ],
   quiz: structuredClone(seedQuizQuestions),
   badges: structuredClone(seedBadges),
   certificate: structuredClone(seedCertificate),
@@ -194,6 +219,121 @@ export async function deleteQuestion(id) {
     await db.collection('questions').doc(id).delete();
   }
   return mem.questions.length < before;
+}
+
+function makeInitials(name) {
+  const parts = String(name || 'WL').trim().split(/\s+/);
+  return parts.length >= 2
+    ? (parts[0][0] + parts[1][0]).toUpperCase()
+    : parts[0].slice(0, 2).toUpperCase();
+}
+
+export async function getStudents() {
+  if (isFirebaseConnected && db) {
+    const snap = await db.collection('students').get();
+    if (!snap.empty) {
+      return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    }
+  }
+  return mem.students;
+}
+
+export async function createStudent({ name, email, password, batch }) {
+  const cleanEmail = String(email).trim().toLowerCase();
+  const existing = mem.students.find((s) => s.email.toLowerCase() === cleanEmail);
+  const firstName = String(name || 'Learner').trim().split(/\s+/)[0];
+  const student = {
+    id: existing?.id || `stu-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+    name: String(name || 'Learner').trim(),
+    firstName,
+    initials: makeInitials(name),
+    email: cleanEmail,
+    password: String(password || 'WeLearn@2026'),
+    batch: String(batch || 'General').trim(),
+    active: true,
+    createdAt: new Date().toISOString(),
+  };
+  if (existing) {
+    Object.assign(existing, student);
+  } else {
+    mem.students.unshift(student);
+  }
+  if (isFirebaseConnected && db) {
+    await db.collection('students').doc(student.id).set(student);
+  }
+  return student;
+}
+
+export async function createStudentsBulk(rows = []) {
+  const created = [];
+  for (const row of rows) {
+    if (!row?.email || !row?.name) continue;
+    created.push(await createStudent(row));
+  }
+  return created;
+}
+
+export async function deleteStudent(id) {
+  const before = mem.students.length;
+  mem.students = mem.students.filter((s) => s.id !== id);
+  if (isFirebaseConnected && db) {
+    await db.collection('students').doc(id).delete();
+  }
+  return mem.students.length < before;
+}
+
+export async function authenticateStudent(email, password) {
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const list = await getStudents();
+  const found = list.find((s) => s.email.toLowerCase() === cleanEmail);
+  if (found && found.password === password) {
+    const { password: _, ...safe } = found;
+    return {
+      ...mem.user,
+      ...safe,
+    };
+  }
+  return null;
+}
+
+export async function addCourseMaterial(courseId, { title, type, url, duration }) {
+  const course = mem.courses.find((c) => c.id === courseId);
+  if (!course) return null;
+  if (!course.materials) course.materials = [];
+  const mat = {
+    id: `mat-${Date.now().toString(36)}`,
+    title: String(title || 'Untitled Material').trim(),
+    type: type || 'video', // 'video' | 'pdf' | 'note' | 'link'
+    url: String(url || '').trim(),
+    duration: String(duration || (type === 'video' ? 'Video' : 'Material')).trim(),
+    createdAt: new Date().toISOString(),
+  };
+  course.materials.unshift(mat);
+  if (type === 'video') {
+    if (!course.lessons) course.lessons = [];
+    course.lessons.push({
+      id: mat.id,
+      title: mat.title,
+      duration: mat.duration,
+      completed: false,
+      videoUrl: mat.url,
+    });
+    course.totalLessons = course.lessons.length;
+  }
+  if (isFirebaseConnected && db) {
+    await db.collection('courses').doc(courseId).set(course, { merge: true });
+  }
+  return course;
+}
+
+export async function deleteCourseMaterial(courseId, materialId) {
+  const course = mem.courses.find((c) => c.id === courseId);
+  if (!course) return null;
+  course.materials = (course.materials || []).filter((m) => m.id !== materialId);
+  if (isFirebaseConnected && db) {
+    await db.collection('courses').doc(courseId).set(course, { merge: true });
+  }
+  return course;
 }
 
 export async function enrollCourse(id) {

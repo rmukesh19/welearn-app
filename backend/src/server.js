@@ -1,6 +1,9 @@
 import express from 'express';
 import cors from 'cors';
+import fs from 'node:fs';
 import path from 'node:path';
+import multer from 'multer';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { auth as firebaseAuth, isFirebaseConnected } from './firebase.js';
@@ -28,10 +31,35 @@ import {
   toggleQuestionSolved,
   deleteQuestion,
   addReply,
+  getStudents,
+  createStudent,
+  createStudentsBulk,
+  deleteStudent,
+  authenticateStudent,
+  addCourseMaterial,
+  deleteCourseMaterial,
 } from './store.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const uploadsDir = path.resolve(__dirname, '../uploads');
+fs.mkdirSync(uploadsDir, { recursive: true });
+
+const storage = multer.diskStorage({
+  destination: (_req, _file, cb) => cb(null, uploadsDir),
+  filename: (_req, file, cb) => {
+    const safeName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
+    cb(null, `${Date.now()}-${safeName}`);
+  },
+});
+const upload = multer({
+  storage,
+  limits: { fileSize: 100 * 1024 * 1024 }, // 100 MB max
+});
+
+const CRM_ADMIN_EMAIL = process.env.CRM_ADMIN_EMAIL || 'admin@welearn.example';
+const CRM_ADMIN_PASSWORD = process.env.CRM_ADMIN_PASSWORD || 'Admin@2026';
+const crmTokens = new Set();
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -39,8 +67,112 @@ const PORT = process.env.PORT || 4000;
 app.use(cors());
 app.use(express.json());
 
-// Serve the WeLearn Web CRM at /crm
+// Serve the WeLearn Web CRM at /crm and uploaded videos/materials at /uploads
 app.use('/crm', express.static(path.resolve(__dirname, '../../crm')));
+app.use('/uploads', express.static(uploadsDir));
+
+// CRM Admin Login
+app.post('/api/v1/crm/login', (req, res) => {
+  const { email, password } = req.body || {};
+  if (
+    String(email || '').trim().toLowerCase() === CRM_ADMIN_EMAIL.toLowerCase() &&
+    String(password || '') === CRM_ADMIN_PASSWORD
+  ) {
+    const token = crypto.randomBytes(24).toString('hex');
+    crmTokens.add(token);
+    return res.json({
+      token,
+      admin: { email: CRM_ADMIN_EMAIL, name: 'WeLearn Admin', role: 'Admin' },
+    });
+  }
+  return res.status(401).json({ error: 'Invalid admin email or password.' });
+});
+
+app.get('/api/v1/crm/me', (req, res) => {
+  const authHeader = req.headers.authorization || '';
+  const token = authHeader.replace(/^Bearer\s+/i, '');
+  if (!token || !crmTokens.has(token)) {
+    return res.status(401).json({ authenticated: false });
+  }
+  return res.json({
+    authenticated: true,
+    admin: { email: CRM_ADMIN_EMAIL, name: 'WeLearn Admin', role: 'Admin' },
+  });
+});
+
+// File upload endpoint (videos, PDFs, notes, images)
+app.post('/api/v1/upload', upload.single('file'), (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ error: 'No file uploaded.' });
+  }
+  const publicUrl = `${req.protocol}://${req.get('host')}/uploads/${req.file.filename}`;
+  res.status(201).json({
+    filename: req.file.filename,
+    originalName: req.file.originalname,
+    mimeType: req.file.mimetype,
+    size: req.file.size,
+    url: publicUrl,
+  });
+});
+
+// Student accounts (created in CRM, used to login on mobile app)
+app.get('/api/v1/students', async (_req, res) => {
+  const list = await getStudents();
+  res.json(list);
+});
+
+app.post('/api/v1/students', async (req, res) => {
+  const schema = z.object({
+    name: z.string().min(1),
+    email: z.string().email(),
+    password: z.string().min(6),
+    batch: z.string().optional(),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: 'Name, valid email, and password (6+ chars) are required.' });
+  }
+  const student = await createStudent(parsed.data);
+  res.status(201).json(student);
+});
+
+app.post('/api/v1/students/bulk', async (req, res) => {
+  const rows = Array.isArray(req.body?.students) ? req.body.students : [];
+  if (rows.length === 0) {
+    return res.status(400).json({ error: 'No student rows provided.' });
+  }
+  const created = await createStudentsBulk(rows);
+  res.status(201).json({ count: created.length, students: created });
+});
+
+app.delete('/api/v1/students/:id', async (req, res) => {
+  const removed = await deleteStudent(req.params.id);
+  if (!removed) return res.status(404).json({ error: 'Student not found' });
+  res.json({ deleted: true, id: req.params.id });
+});
+
+// Course Videos & Learning Materials
+app.post('/api/v1/courses/:id/materials', async (req, res) => {
+  const schema = z.object({
+    title: z.string().min(1),
+    type: z.enum(['video', 'pdf', 'note', 'link']).default('video'),
+    url: z.string().min(1),
+    duration: z.string().optional(),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: 'Title, type, and URL are required.' });
+  }
+  const course = await addCourseMaterial(req.params.id, parsed.data);
+  if (!course) return res.status(404).json({ error: 'Course not found' });
+  res.status(201).json(course);
+});
+
+app.delete('/api/v1/courses/:id/materials/:materialId', async (req, res) => {
+  const course = await deleteCourseMaterial(req.params.id, req.params.materialId);
+  if (!course) return res.status(404).json({ error: 'Course not found' });
+  res.json(course);
+});
 
 // Friendly API index for browser visits to / and /api/v1
 const apiIndex = (req, res) => {
@@ -73,23 +205,28 @@ app.get('/api/v1/health', (req, res) => {
   });
 });
 
-// Auth endpoints (demo / Firebase token bridge)
+// Auth endpoints (validates CRM-uploaded student accounts)
 app.post('/api/v1/auth/login', async (req, res) => {
   const schema = z.object({
     email: z.string().email(),
-    password: z.string().min(8),
+    password: z.string().min(6),
   });
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({
-      error: 'Please check your email format and password (8+ characters).',
+      error: 'Please check your email format and password (6+ characters).',
       details: parsed.error.flatten(),
     });
   }
-  const user = await getProfile();
+  const student = await authenticateStudent(parsed.data.email, parsed.data.password);
+  if (!student) {
+    return res.status(401).json({
+      error: 'Invalid email or password. Ask your admin to create your student account in the CRM.',
+    });
+  }
   res.json({
-    user,
-    requiresOtp: user.twoStepEnabled,
+    user: student,
+    requiresOtp: student.twoStepEnabled,
     token: 'welearn-session-token',
   });
 });

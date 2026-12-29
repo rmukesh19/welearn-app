@@ -222,6 +222,56 @@ class _LessonPlayerScreenState extends State<LessonPlayerScreen> {
                   ),
                 ),
                 const SizedBox(height: 20),
+                Text('Videos & Learning Materials',
+                    style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 10),
+                if (widget.course.materials.isEmpty)
+                  WeLearnCard(
+                    child: Text(
+                      'No extra materials uploaded yet. Add videos or PDFs in the WeLearn CRM.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  )
+                else
+                  WeLearnCard(
+                    padding: EdgeInsets.zero,
+                    child: Column(
+                      children: [
+                        for (int i = 0; i < widget.course.materials.length; i++) ...[
+                          if (i > 0) const Divider(),
+                          ListTile(
+                            leading: Icon(
+                              widget.course.materials[i].type == 'video'
+                                  ? Icons.play_circle_fill_rounded
+                                  : Icons.description_outlined,
+                              color: widget.course.materials[i].type == 'video'
+                                  ? context.wlAction
+                                  : context.wlSecondary,
+                            ),
+                            title: Text(
+                              widget.course.materials[i].title,
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            subtitle: Text(
+                              '${widget.course.materials[i].type.toUpperCase()} · ${widget.course.materials[i].duration}',
+                              style: Theme.of(context).textTheme.labelSmall,
+                            ),
+                            trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+                            onTap: () {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'Opening ${widget.course.materials[i].title}',
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: 20),
                 Text('Bookmarks', style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 10),
                 Wrap(

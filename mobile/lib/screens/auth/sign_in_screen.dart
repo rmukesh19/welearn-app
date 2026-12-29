@@ -21,6 +21,7 @@ class _SignInScreenState extends State<SignInScreen> {
   final _passwordController = TextEditingController();
   bool _obscure = true;
   bool _googleLoading = false;
+  bool _loginLoading = false;
   String? _emailError;
   String? _passwordError;
 
@@ -51,7 +52,7 @@ class _SignInScreenState extends State<SignInScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final email = _emailController.text.trim();
     final pass = _passwordController.text;
     setState(() {
@@ -59,15 +60,33 @@ class _SignInScreenState extends State<SignInScreen> {
           ? 'Check the format, like name@email.com'
           : null;
       _passwordError =
-          pass.length < 8 ? 'Passwords have at least 8 characters' : null;
+          pass.length < 6 ? 'Passwords have at least 6 characters' : null;
     });
 
-    if (_emailError == null && _passwordError == null) {
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => OtpScreen(email: email),
-        ),
-      );
+    if (_emailError != null || _passwordError != null) return;
+
+    setState(() => _loginLoading = true);
+    final app = context.read<AppState>();
+    final res = await app.api.loginStudent(email, pass);
+    if (!mounted) return;
+    setState(() => _loginLoading = false);
+
+    if (res['ok'] == true) {
+      final userMap = res['user'] as Map<String, dynamic>?;
+      if (userMap != null) {
+        app.signIn(
+          email: (userMap['email'] ?? email).toString(),
+          name: (userMap['name'] ?? '').toString(),
+        );
+      } else {
+        Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => OtpScreen(email: email)),
+        );
+      }
+    } else {
+      setState(() {
+        _passwordError = (res['error'] ?? 'Invalid email or password').toString();
+      });
     }
   }
 
@@ -142,7 +161,11 @@ class _SignInScreenState extends State<SignInScreen> {
                 ),
               ),
               const SizedBox(height: 4),
-              WeLearnButton(label: 'Sign in', onPressed: _submit),
+              WeLearnButton(
+                label: 'Sign in',
+                loading: _loginLoading,
+                onPressed: _submit,
+              ),
               const SizedBox(height: 16),
               Center(
                 child: Text('or', style: Theme.of(context).textTheme.labelSmall),

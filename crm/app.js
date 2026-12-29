@@ -3,9 +3,11 @@ const DEFAULT_API = location.pathname.startsWith('/crm')
   : 'https://welearn-app-ehjs.onrender.com/api/v1';
 
 let apiBase = localStorage.getItem('welearn-crm-api') || DEFAULT_API;
+let crmToken = localStorage.getItem('welearn-crm-token') || '';
 let state = {
   profile: null,
   courses: [],
+  students: [],
   sessions: [],
   questions: [],
   progress: null,
@@ -61,15 +63,17 @@ async function loadAll() {
     el('status-label').textContent = 'API Connected';
     el('status-mode').textContent = `Mode: ${health.databaseMode}`;
 
-    const [profile, courses, sessions, questions, progress] = await Promise.all([
+    const [profile, courses, students, sessions, questions, progress] = await Promise.all([
       api('/profile'),
       api('/courses'),
+      api('/students'),
       api('/sessions'),
       api('/questions'),
       api('/progress'),
     ]);
     state.profile = profile;
     state.courses = courses;
+    state.students = students;
     state.sessions = sessions;
     state.questions = questions;
     state.progress = progress;
@@ -85,9 +89,66 @@ async function loadAll() {
 function renderAll() {
   renderOverview();
   renderCourses();
+  renderStudents();
+  renderMaterials();
   renderLearners();
   renderCommunity();
   renderCertificates();
+}
+
+function renderStudents() {
+  el('students-tbody').innerHTML = state.students.length
+    ? state.students
+        .map(
+          (s) => `
+        <tr>
+          <th>${escapeHtml(s.name)}</th>
+          <td data-label="Email">${escapeHtml(s.email)}</td>
+          <td data-label="Password"><code>${escapeHtml(s.password)}</code></td>
+          <td data-label="Batch"><span class="pill pill-soft">${escapeHtml(s.batch || 'General')}</span></td>
+          <td data-label="Action">
+            <button type="button" class="btn btn-danger-outline btn-sm" data-delete-student="${escapeHtml(s.id)}">Delete</button>
+          </td>
+        </tr>`
+        )
+        .join('')
+    : '<tr><td colspan="5" class="muted">No student accounts yet. Add one above.</td></tr>';
+}
+
+function renderMaterials() {
+  const select = el('mat-course-select');
+  if (select) {
+    const prev = select.value;
+    select.innerHTML = state.courses
+      .map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.title)}</option>`)
+      .join('');
+    if (prev && state.courses.some((c) => c.id === prev)) select.value = prev;
+  }
+
+  const items = [];
+  for (const c of state.courses) {
+    for (const m of c.materials || []) {
+      items.push({ ...m, courseId: c.id, courseTitle: c.title });
+    }
+  }
+
+  el('materials-tbody').innerHTML = items.length
+    ? items
+        .map(
+          (m) => `
+        <tr>
+          <th>${escapeHtml(m.title)}</th>
+          <td data-label="Course">${escapeHtml(m.courseTitle)}</td>
+          <td data-label="Type"><span class="pill ${m.type === 'video' ? 'pill-sun' : 'pill-soft'}">${escapeHtml(m.type.toUpperCase())}</span></td>
+          <td data-label="Info">${escapeHtml(m.duration || '—')}</td>
+          <td data-label="Link"><a href="${escapeHtml(m.url)}" target="_blank" rel="noopener" style="color:var(--action);font-weight:600;">Open</a></td>
+          <td data-label="Action">
+            <button type="button" class="btn btn-danger-outline btn-sm" data-delete-mat="${escapeHtml(m.courseId)}|${escapeHtml(m.id)}">Delete</button>
+          </td>
+        </tr>`
+        )
+        .join('')
+    : '<tr><td colspan="6" class="muted">No videos or materials uploaded yet.</td></tr>';
 }
 
 function renderOverview() {
@@ -260,6 +321,8 @@ function renderCertificates() {
 const titles = {
   overview: ['Overview', 'Live metrics and management for WeLearn.'],
   courses: ['Courses', 'Create, monitor progress, and manage your catalog.'],
+  students: ['Students', 'Create login credentials & bulk import students for the app.'],
+  materials: ['Videos & Materials', 'Upload videos, PDFs, and notes shown live in the app.'],
   learners: ['Learners & Sessions', 'Edit profile settings and control signed-in devices.'],
   community: ['Community Q&A', 'Moderate questions, reply as mentor, and mark solved.'],
   certificates: ['Certificates', 'Preview issued certificates and learner badges.'],
@@ -355,6 +418,15 @@ document.body.addEventListener('click', async (e) => {
     await api(`/questions/${target.dataset.solveQ}/solve`, { method: 'PATCH' });
     await loadAll();
     showToast('Question status updated');
+  } else if (target.dataset.deleteStudent) {
+    await api(`/students/${target.dataset.deleteStudent}`, { method: 'DELETE' });
+    await loadAll();
+    showToast('Student account removed');
+  } else if (target.dataset.deleteMat) {
+    const [courseId, matId] = target.dataset.deleteMat.split('|');
+    await api(`/courses/${courseId}/materials/${matId}`, { method: 'DELETE' });
+    await loadAll();
+    showToast('Material removed');
   } else if (target.dataset.deleteQ) {
     await api(`/questions/${target.dataset.deleteQ}`, { method: 'DELETE' });
     await loadAll();
@@ -438,4 +510,146 @@ el('api-form').addEventListener('submit', async (e) => {
   showToast('API endpoint updated');
 });
 
-loadAll();
+// Student creation & bulk CSV import
+el('student-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  try {
+    await api('/students', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: fd.get('name'),
+        email: fd.get('email'),
+        password: fd.get('password'),
+        batch: fd.get('batch') || 'Cohort 2026',
+      }),
+    });
+    e.target.reset();
+    await loadAll();
+    showToast('Student login created! Ready to sign in on mobile app.');
+  } catch (err) {
+    showToast(`Failed to add student: ${err.message}`);
+  }
+});
+
+el('csv-file-input').addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  el('csv-textarea').value = await file.text();
+});
+
+el('btn-bulk-upload').addEventListener('click', async () => {
+  const raw = el('csv-textarea').value.trim();
+  if (!raw) return showToast('Paste CSV rows or select a file first.');
+  const students = raw
+    .split(/\r?\n/)
+    .map((line) => line.split(',').map((s) => s.trim()))
+    .filter((cols) => cols.length >= 3 && cols[1].includes('@'))
+    .map(([name, email, password, batch]) => ({
+      name,
+      email,
+      password,
+      batch: batch || 'Cohort 2026',
+    }));
+  if (!students.length) return showToast('No valid CSV rows found.');
+  const res = await api('/students/bulk', {
+    method: 'POST',
+    body: JSON.stringify({ students }),
+  });
+  el('csv-textarea').value = '';
+  el('csv-file-input').value = '';
+  await loadAll();
+  showToast(`Imported ${res.count} student account(s)!`);
+});
+
+// Video & learning material upload
+el('material-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = el('btn-upload-material');
+  btn.disabled = true;
+  btn.textContent = 'Uploading…';
+  try {
+    const fd = new FormData(e.target);
+    const file = el('mat-file-input').files?.[0];
+    let url = (fd.get('url') || '').toString().trim();
+    let duration = (fd.get('duration') || '').toString().trim();
+
+    if (file) {
+      const uploadForm = new FormData();
+      uploadForm.append('file', file);
+      const upRes = await fetch(`${apiBase}/upload`, { method: 'POST', body: uploadForm });
+      if (!upRes.ok) throw new Error(`Upload failed (${upRes.status})`);
+      const uploaded = await upRes.json();
+      url = uploaded.url;
+      if (!duration) {
+        const mb = (file.size / (1024 * 1024)).toFixed(1);
+        duration = `${mb} MB`;
+      }
+    }
+
+    if (!url) throw new Error('Please upload a file or enter a URL.');
+
+    await api(`/courses/${fd.get('courseId')}/materials`, {
+      method: 'POST',
+      body: JSON.stringify({
+        title: fd.get('title'),
+        type: fd.get('type'),
+        url,
+        duration: duration || (fd.get('type') === 'video' ? 'Video Lesson' : 'Learning Material'),
+      }),
+    });
+
+    e.target.reset();
+    el('mat-file-input').value = '';
+    await loadAll();
+    showToast('Uploaded & attached! Now live in the WeLearn app.');
+  } catch (err) {
+    showToast(err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Upload & Attach to Course';
+  }
+});
+
+// CRM Admin Login gate
+function showDashboard() {
+  el('login-screen').hidden = true;
+  el('app-shell').hidden = false;
+  loadAll();
+}
+
+function showLogin() {
+  el('login-screen').hidden = false;
+  el('app-shell').hidden = true;
+}
+
+el('crm-login-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  el('crm-login-error').textContent = '';
+  try {
+    const res = await api('/crm/login', {
+      method: 'POST',
+      body: JSON.stringify({
+        email: el('crm-email').value.trim(),
+        password: el('crm-password').value,
+      }),
+    });
+    crmToken = res.token;
+    localStorage.setItem('welearn-crm-token', crmToken);
+    showDashboard();
+  } catch (_) {
+    el('crm-login-error').textContent = 'Invalid admin email or password.';
+  }
+});
+
+el('btn-crm-logout').addEventListener('click', () => {
+  crmToken = '';
+  localStorage.removeItem('welearn-crm-token');
+  showLogin();
+});
+
+if (crmToken) {
+  showDashboard();
+} else {
+  showLogin();
+}

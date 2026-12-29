@@ -19,7 +19,39 @@
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <div class="app-shell">
+  <!-- CRM Admin Login Overlay -->
+  <div class="login-screen" id="login-screen">
+    <div class="login-card">
+      <div class="brand" style="padding:0;margin-bottom:20px;">
+        <svg class="brand-mark" viewBox="0 0 44 44" aria-hidden="true">
+          <circle cx="22" cy="11" r="7" fill="#FFC93C" />
+          <path d="M5 21 A17 17 0 0 0 22 38 L22 21 Z" fill="#FF8064" />
+          <path d="M22 21 L22 38 A17 17 0 0 0 39 21 Z" fill="#C9C0FF" />
+        </svg>
+        <div>
+          <span class="brand-name">WeLearn CRM</span>
+          <span class="brand-sub">Admin Portal</span>
+        </div>
+      </div>
+      <h1>Sign in to CRM</h1>
+      <p class="subtitle" style="margin-bottom:20px;">Manage students, videos, learning materials &amp; courses.</p>
+      <form id="crm-login-form" class="form-stack">
+        <label class="field">
+          <span>Admin email</span>
+          <input type="email" id="crm-email" class="input" value="admin@welearn.example" required />
+        </label>
+        <label class="field">
+          <span>Password</span>
+          <input type="password" id="crm-password" class="input" value="Admin@2026" required />
+        </label>
+        <p class="login-error" id="crm-login-error" role="alert"></p>
+        <button type="submit" class="btn btn-primary" id="btn-crm-login">Sign in to Dashboard</button>
+      </form>
+      <small class="muted" style="display:block;margin-top:14px;">Default: <code>admin@welearn.example</code> / <code>Admin@2026</code></small>
+    </div>
+  </div>
+
+  <div class="app-shell" id="app-shell" hidden>
     <aside class="sidebar" aria-label="Primary navigation">
       <div class="brand">
         <svg class="brand-mark" viewBox="0 0 44 44" aria-hidden="true">
@@ -39,6 +71,12 @@
         </button>
         <button type="button" class="nav-item" data-view="courses">
           <span class="nav-dot"></span>Courses
+        </button>
+        <button type="button" class="nav-item" data-view="students">
+          <span class="nav-dot"></span>Students
+        </button>
+        <button type="button" class="nav-item" data-view="materials">
+          <span class="nav-dot"></span>Videos &amp; Materials
         </button>
         <button type="button" class="nav-item" data-view="learners">
           <span class="nav-dot"></span>Learners &amp; Sessions
@@ -64,6 +102,9 @@
         </div>
         <button type="button" class="btn btn-outline btn-sm" id="btn-refresh">
           Refresh Data
+        </button>
+        <button type="button" class="btn btn-danger-outline btn-sm" id="btn-crm-logout">
+          Sign out
         </button>
       </div>
     </aside>
@@ -153,6 +194,137 @@
               </tr>
             </thead>
             <tbody id="courses-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Students View (Login accounts for Flutter app) -->
+      <section class="view" id="view-students" aria-label="Student accounts management">
+        <div class="split-grid" style="margin-bottom:20px;">
+          <article class="card">
+            <div class="card-head">
+              <h2>Add Student Account</h2>
+              <span class="pill pill-mint">App Login</span>
+            </div>
+            <p class="muted" style="margin-bottom:14px;">Students created here can immediately log into the WeLearn mobile app.</p>
+            <form id="student-form" class="form-stack">
+              <div class="form-row">
+                <label class="field">
+                  <span>Full name</span>
+                  <input type="text" name="name" class="input" placeholder="e.g. Arjun Kumar" required />
+                </label>
+                <label class="field">
+                  <span>Batch / Cohort</span>
+                  <input type="text" name="batch" class="input" placeholder="Cohort 2026" />
+                </label>
+              </div>
+              <div class="form-row">
+                <label class="field">
+                  <span>Login email</span>
+                  <input type="email" name="email" class="input" placeholder="arjun@welearn.example" required />
+                </label>
+                <label class="field">
+                  <span>Login password</span>
+                  <input type="text" name="password" class="input" placeholder="Min 6 characters" minlength="6" required />
+                </label>
+              </div>
+              <button type="submit" class="btn btn-primary">Create Student Login</button>
+            </form>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <h2>Bulk CSV Upload</h2>
+              <span class="pill pill-sun">Fast Import</span>
+            </div>
+            <p class="muted" style="margin-bottom:12px;">Upload a CSV file or paste rows as: <code>name,email,password,batch</code></p>
+            <label class="field" style="margin-bottom:10px;">
+              <span>Choose CSV file</span>
+              <input type="file" id="csv-file-input" accept=".csv,text/csv" class="input" />
+            </label>
+            <textarea id="csv-textarea" class="input" rows="4" placeholder="Priya Nair,priya@example.com,Pass@123,Cohort A&#10;Rahul Verma,rahul@example.com,Pass@456,Cohort B"></textarea>
+            <button type="button" class="btn btn-outline" id="btn-bulk-upload" style="margin-top:12px;width:100%;">Import Students</button>
+          </article>
+        </div>
+
+        <div tabindex="0" role="region" aria-labelledby="students-caption" class="table-wrapper card">
+          <table class="data-table">
+            <caption id="students-caption" class="sr-only">Student accounts list</caption>
+            <thead>
+              <tr>
+                <th>Student</th>
+                <th>Email</th>
+                <th>Password</th>
+                <th>Batch</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="students-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Videos & Learning Materials View -->
+      <section class="view" id="view-materials" aria-label="Videos and learning materials upload">
+        <article class="card" style="margin-bottom:20px;">
+          <div class="card-head">
+            <h2>Upload Video or Learning Material</h2>
+            <span class="pill pill-soft">Shows live in App</span>
+          </div>
+          <form id="material-form" class="form-stack">
+            <div class="form-row">
+              <label class="field">
+                <span>Target course</span>
+                <select name="courseId" id="mat-course-select" class="input" required></select>
+              </label>
+              <label class="field">
+                <span>Material type</span>
+                <select name="type" id="mat-type-select" class="input">
+                  <option value="video">Video Lesson (MP4/WebM/URL)</option>
+                  <option value="pdf">PDF Document / Notes</option>
+                  <option value="note">Reading Note</option>
+                  <option value="link">External Resource Link</option>
+                </select>
+              </label>
+            </div>
+            <div class="form-row">
+              <label class="field">
+                <span>Title</span>
+                <input type="text" name="title" class="input" placeholder="e.g. Week 1 — Intro Video" required />
+              </label>
+              <label class="field">
+                <span>Duration / Size label</span>
+                <input type="text" name="duration" class="input" placeholder="e.g. 8 min or PDF · 2 MB" />
+              </label>
+            </div>
+            <div class="form-row">
+              <label class="field">
+                <span>Upload file (Video / PDF / Doc)</span>
+                <input type="file" id="mat-file-input" class="input" accept="video/*,application/pdf,.doc,.docx,.ppt,.pptx,.txt" />
+              </label>
+              <label class="field">
+                <span>Or paste Video / Material URL</span>
+                <input type="url" name="url" id="mat-url-input" class="input" placeholder="https://..." />
+              </label>
+            </div>
+            <button type="submit" class="btn btn-primary" id="btn-upload-material">Upload &amp; Attach to Course</button>
+          </form>
+        </article>
+
+        <div tabindex="0" role="region" aria-labelledby="materials-caption" class="table-wrapper card">
+          <table class="data-table">
+            <caption id="materials-caption" class="sr-only">Uploaded course videos and learning materials</caption>
+            <thead>
+              <tr>
+                <th>Title</th>
+                <th>Course</th>
+                <th>Type</th>
+                <th>Duration / Info</th>
+                <th>Link</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="materials-tbody"></tbody>
           </table>
         </div>
       </section>

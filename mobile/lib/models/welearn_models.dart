@@ -81,6 +81,22 @@ class ActiveSession {
   });
 }
 
+class CourseMaterial {
+  final String id;
+  final String title;
+  final String type; // video | pdf | note | link
+  final String url;
+  final String duration;
+
+  const CourseMaterial({
+    required this.id,
+    required this.title,
+    required this.type,
+    required this.url,
+    required this.duration,
+  });
+}
+
 class CourseLesson {
   final String id;
   final String title;
@@ -133,6 +149,7 @@ class Course {
   final String nextLessonTitle;
   final String nextLessonDuration;
   final List<CourseLesson> lessons;
+  final List<CourseMaterial> materials;
 
   Course({
     required this.id,
@@ -156,6 +173,7 @@ class Course {
     required this.nextLessonTitle,
     required this.nextLessonDuration,
     required this.lessons,
+    this.materials = const [],
   });
 
   double get progress =>

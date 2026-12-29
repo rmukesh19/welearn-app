@@ -487,3 +487,27 @@ dialog::backdrop {
   .nav-item { white-space: nowrap; width: auto; }
   .form-row { grid-template-columns: 1fr; }
 }
+
+.login-screen {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: var(--bg);
+}
+.login-card {
+  width: min(430px, 100%);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  padding: 32px;
+  box-shadow: 0 20px 50px rgba(18, 22, 59, 0.12);
+}
+.login-error {
+  color: var(--error);
+  font-size: 0.86rem;
+  font-weight: 600;
+  margin: 0;
+  min-height: 1.2em;
+}
+[hidden] { display: none !important; }
