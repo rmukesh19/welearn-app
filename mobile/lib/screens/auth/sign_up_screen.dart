@@ -5,7 +5,6 @@ import '../../theme/welearn_theme.dart';
 import '../../widgets/geometric_art.dart';
 import '../../widgets/social_logos.dart';
 import '../../widgets/welearn_components.dart';
-import 'otp_screen.dart';
 import 'sign_in_screen.dart';
 
 class SignUpScreen extends StatefulWidget {
@@ -103,12 +102,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
               WeLearnButton(
                 label: 'Create account',
                 onPressed: () {
-                  final email = _emailController.text.trim().isEmpty
-                      ? 'maya@welearn.example'
-                      : _emailController.text.trim();
-                  Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => OtpScreen(email: email)),
-                  );
+                  final email = _emailController.text.trim();
+                  if (email.isEmpty || !email.contains('@')) return;
+                  final nameFromEmail = email.split('@').first;
+                  context.read<AppState>().signIn(
+                        email: email,
+                        name: nameFromEmail,
+                      );
                 },
               ),
               const SizedBox(height: 16),

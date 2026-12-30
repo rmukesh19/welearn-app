@@ -5,7 +5,6 @@ import '../../theme/welearn_theme.dart';
 import '../../widgets/geometric_art.dart';
 import '../../widgets/social_logos.dart';
 import '../../widgets/welearn_components.dart';
-import 'otp_screen.dart';
 import 'reset_password_screen.dart';
 import 'sign_up_screen.dart';
 
@@ -73,16 +72,11 @@ class _SignInScreenState extends State<SignInScreen> {
 
     if (res['ok'] == true) {
       final userMap = res['user'] as Map<String, dynamic>?;
-      if (userMap != null) {
-        app.signIn(
-          email: (userMap['email'] ?? email).toString(),
-          name: (userMap['name'] ?? '').toString(),
-        );
-      } else {
-        Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => OtpScreen(email: email)),
-        );
-      }
+      final fallbackName = email.split('@').first;
+      app.signIn(
+        email: (userMap?['email'] ?? email).toString(),
+        name: (userMap?['name'] ?? fallbackName).toString(),
+      );
     } else {
       setState(() {
         _passwordError = (res['error'] ?? 'Invalid email or password').toString();

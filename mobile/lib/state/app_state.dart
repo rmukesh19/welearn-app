@@ -57,7 +57,17 @@ class AppState extends ChangeNotifier {
         final s = results[3] as List<ActiveSession>?;
         final qz = results[4] as List<QuizQuestion>?;
         final prog = results[5] as Map<String, dynamic>?;
-        if (p != null) user = p;
+        // Never overwrite the logged-in student's real identity with /profile!
+        if (p != null && !_authenticated) {
+          user = p;
+        } else if (p != null && _authenticated) {
+          user = p.copyWith(
+            name: user.name,
+            firstName: user.firstName,
+            initials: user.initials,
+            email: user.email,
+          );
+        }
         if (c != null && c.isNotEmpty) courses = c;
         if (q != null) questions = q;
         if (s != null) sessions = s;
@@ -81,7 +91,9 @@ class AppState extends ChangeNotifier {
           if (rawCert != null) {
             certificate = CertificateData(
               id: (rawCert['id'] ?? '').toString(),
-              recipientName: (rawCert['recipientName'] ?? user.name).toString(),
+              recipientName: _authenticated
+                  ? user.name
+                  : (rawCert['recipientName'] ?? user.name).toString(),
               courseTitle: (rawCert['courseTitle'] ?? '').toString(),
               instructorName: (rawCert['instructorName'] ?? '').toString(),
               instructorRole: (rawCert['instructorRole'] ?? 'Instructor').toString(),
