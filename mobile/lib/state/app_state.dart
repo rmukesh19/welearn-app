@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/welearn_models.dart';
 import '../services/api_service.dart';
 
@@ -31,8 +32,73 @@ class AppState extends ChangeNotifier {
   bool _loading = false;
   bool get loading => _loading;
 
+  bool _hydrated = false;
+  bool get hydrated => _hydrated;
+
+  bool _onboardingDone = false;
+  bool get onboardingDone => _onboardingDone;
+
   AppState() {
-    refreshAll();
+    _hydrateAndRefresh();
+  }
+
+  /// Restores saved session, user identity, dark mode, and preferences (AsyncStorage).
+  Future<void> _hydrateAndRefresh() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      _darkMode = prefs.getBool('dark_mode') ?? false;
+      _onboardingDone = prefs.getBool('onboarding_done') ?? false;
+      _authenticated = prefs.getBool('is_authenticated') ?? false;
+
+      final savedName = prefs.getString('user_name');
+      final savedFirst = prefs.getString('user_first_name');
+      final savedInitials = prefs.getString('user_initials');
+      final savedEmail = prefs.getString('user_email');
+      final saved2fa = prefs.getBool('two_step_enabled');
+      final savedBio = prefs.getBool('biometric_enabled');
+      final savedWifi = prefs.getBool('wifi_only_downloads');
+
+      user = user.copyWith(
+        name: savedName,
+        firstName: savedFirst,
+        initials: savedInitials,
+        email: savedEmail,
+        twoStepEnabled: saved2fa,
+        biometricEnabled: savedBio,
+        wifiOnlyDownloads: savedWifi,
+      );
+    } catch (e) {
+      debugPrint('SharedPreferences hydrate skipped: $e');
+    } finally {
+      _hydrated = true;
+      notifyListeners();
+    }
+    await refreshAll();
+  }
+
+  Future<void> _saveAuthPrefs() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('is_authenticated', _authenticated);
+      await prefs.setBool('onboarding_done', _onboardingDone);
+      await prefs.setString('user_name', user.name);
+      await prefs.setString('user_first_name', user.firstName);
+      await prefs.setString('user_initials', user.initials);
+      await prefs.setString('user_email', user.email);
+    } catch (_) {}
+  }
+
+  Future<void> _saveBoolPref(String key, bool value) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(key, value);
+    } catch (_) {}
+  }
+
+  void markOnboardingDone() {
+    _onboardingDone = true;
+    _saveBoolPref('onboarding_done', true);
+    notifyListeners();
   }
 
   /// Fetches live data from the Node.js + Firebase backend (with offline fallback).
@@ -134,6 +200,7 @@ class AppState extends ChangeNotifier {
 
   void toggleDarkMode(bool value) {
     _darkMode = value;
+    _saveBoolPref('dark_mode', value);
     api.syncProfilePatch({'darkMode': value});
     notifyListeners();
   }
@@ -156,7 +223,9 @@ class AppState extends ChangeNotifier {
       );
     }
     _authenticated = true;
+    _onboardingDone = true;
     _selectedTab = 0;
+    _saveAuthPrefs();
     notifyListeners();
     refreshAll();
   }
@@ -203,23 +272,30 @@ class AppState extends ChangeNotifier {
       await FirebaseAuth.instance.signOut();
     } catch (_) {}
     _authenticated = false;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('is_authenticated', false);
+    } catch (_) {}
     notifyListeners();
   }
 
   void toggleTwoStep(bool value) {
     user = user.copyWith(twoStepEnabled: value);
+    _saveBoolPref('two_step_enabled', value);
     api.syncProfilePatch({'twoStepEnabled': value});
     notifyListeners();
   }
 
   void toggleBiometric(bool value) {
     user = user.copyWith(biometricEnabled: value);
+    _saveBoolPref('biometric_enabled', value);
     api.syncProfilePatch({'biometricEnabled': value});
     notifyListeners();
   }
 
   void toggleWifiOnly(bool value) {
     user = user.copyWith(wifiOnlyDownloads: value);
+    _saveBoolPref('wifi_only_downloads', value);
     api.syncProfilePatch({'wifiOnlyDownloads': value});
     notifyListeners();
   }

@@ -1,8 +1,11 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../state/app_state.dart';
 import '../../theme/welearn_theme.dart';
 import '../../widgets/geometric_art.dart';
 import 'onboarding_screen.dart';
+import 'sign_in_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -14,15 +17,21 @@ class SplashScreen extends StatefulWidget {
 class _SplashScreenState extends State<SplashScreen> {
   Timer? _timer;
 
+  void _goNext() {
+    if (!mounted) return;
+    final app = context.read<AppState>();
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) =>
+            app.onboardingDone ? const SignInScreen() : const OnboardingScreen(),
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
-    _timer = Timer(const Duration(milliseconds: 1400), () {
-      if (!mounted) return;
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const OnboardingScreen()),
-      );
-    });
+    _timer = Timer(const Duration(milliseconds: 1400), _goNext);
   }
 
   @override
@@ -38,9 +47,7 @@ class _SplashScreenState extends State<SplashScreen> {
       body: GestureDetector(
         onTap: () {
           _timer?.cancel();
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => const OnboardingScreen()),
-          );
+          _goNext();
         },
         child: Center(
           child: TweenAnimationBuilder<double>(
